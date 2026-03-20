@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Acesso Restrito - VIP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Roboto', 'sans-serif'] },
+                    colors: {
+                        tg: {
+                            bg: '#0e1621',
+                            header: '#17212b',
+                            bubble: '#182533',
+                            primary: '#3390ec',
+                            text: '#ffffff',
+                            muted: '#7b8bac',
+                            date: '#8b9bb4'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0e1621;
+            color: #ffffff;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        
+        ::-webkit-scrollbar { display: none; }
+        
+        .bubble-in {
+            border-radius: 16px 16px 16px 4px;
+        }
+
+        .blur-media {
+            filter: blur(18px) brightness(0.4) !important;
+            transform: scale(1.1) !important;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .video-preview {
+            transition: filter 0.8s ease, transform 0.8s ease, brightness 0.8s ease;
+            filter: blur(0px) brightness(1);
+            transform: scale(1);
+        }
+
+        /* Novas animações para os modais centralizados */
+        .modal-active { 
+            opacity: 1; 
+            pointer-events: auto; 
+            transform: scale(1);
+        }
+        .modal-hidden { 
+            opacity: 0; 
+            pointer-events: none; 
+            transform: scale(0.95);
+        }
+
+        .fade-overlay-active { opacity: 1; pointer-events: auto; }
+        .fade-overlay-hidden { opacity: 0; pointer-events: none; }
+
+        .btn-active:active { opacity: 0.8; transform: scale(0.98); }
+        
+        /* Oculta setas do input number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+
+    <!-- Microsoft Clarity Tracking Code -->
+    <script type="text/javascript">
+        (function(c,l,a,r,i,t,y){
+            c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+            y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+        })(window, document, "clarity", "script", "vt0cwadklf");
+    </script>
+</head>
+<body class="h-screen w-full flex flex-col relative overflow-hidden bg-tg-bg">
+
+    <!-- FAKE CHAT BACKGROUND (Genérico Escuro) -->
+    <div class="absolute inset-0 z-0 flex flex-col bg-[#0e1621] opacity-90">
+        
+        <!-- Header do Chat -->
+        <div class="bg-tg-header h-[56px] flex items-center px-2 shrink-0 shadow-sm relative z-10 border-b border-white/5">
+            <button class="p-2 text-tg-muted">
+                <i data-lucide="arrow-left" class="w-6 h-6"></i>
+            </button>
+            <img src="https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/1000_F_357282894_xhQc58VUjqLhvA1ZwJc5JUIkC0a66QZt.jpg" alt="Matchflix" class="w-10 h-10 rounded-full mr-3 shrink-0 object-cover">
+            <div class="flex flex-col">
+                <span class="font-medium text-[16px] leading-tight text-white">Matchflix</span>
+                <span class="text-[13px] text-tg-muted leading-tight">Acesso Adquirido</span>
+            </div>
+            <button class="p-2 text-tg-muted ml-auto">
+                <i data-lucide="more-vertical" class="w-6 h-6"></i>
+            </button>
+        </div>
+
+        <!-- Mensagens do Chat -->
+        <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-4 pb-48">
+            <div class="flex justify-center mb-1">
+                <span class="bg-[#182533]/90 text-[12px] text-white/70 px-3 py-1 rounded-full backdrop-blur-sm">Hoje</span>
+            </div>
+            <div class="bg-tg-bubble text-white p-3 shadow-sm max-w-[85%] self-start bubble-in relative border border-white/5">
+                <p class="text-[15px] leading-relaxed">Sua compra foi aprovada! Bem-vindo ao grupo. Os conteúdos exclusivos (+18) que você comprou estão logo abaixo. 👇</p>
+                <span class="text-[11px] text-tg-date float-right mt-1 ml-2">Agora</span>
+            </div>
+            <div id="video-feed" class="flex flex-col gap-4 w-full"></div>
+        </div>
+    </div>
+
+    <!-- OVERLAY ESCURO -->
+    <div id="overlay" class="absolute inset-0 bg-black/70 backdrop-blur-[4px] z-40 fade-overlay-hidden transition-opacity duration-500"></div>
+
+    <!-- MODAL 1: AVISO DE SEGURANÇA (Centralizado) -->
+    <div id="bottom-sheet" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-hidden transition-all duration-300 ease-out">
+        <div class="bg-tg-header w-full max-w-sm rounded-2xl shadow-2xl flex flex-col max-h-[90vh] border border-white/10 relative overflow-hidden">
+            
+            <!-- Barra superior e Botão X clicáveis para acionar a armadilha -->
+            <button onclick="acionarArmadilha()" class="absolute top-3 right-3 text-tg-muted hover:text-white p-1.5 bg-white/5 rounded-full transition-colors z-10">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div onclick="acionarArmadilha()" class="w-full flex justify-center py-3 shrink-0 cursor-pointer">
+                <div class="w-12 h-1.5 bg-white/20 rounded-full"></div>
+            </div>
+
+            <div class="px-5 pb-6 overflow-y-auto">
+                <div class="flex justify-center mb-3 mt-1">
+                    <div class="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center relative border border-red-500/20">
+                        <i data-lucide="shield-alert" class="w-8 h-8 text-red-500"></i>
+                    </div>
+                </div>
+                <h2 class="text-xl font-bold text-center mb-2 text-white">Aviso do Sistema</h2>
+                <p class="text-[14px] text-tg-muted text-center leading-relaxed mb-4">
+                    O filtro de proteção detectou mídias sensíveis <strong class="text-white">(+18)</strong> em sua tela. O conteúdo foi temporariamente retido.
+                </p>
+                <div class="bg-red-900/30 border border-red-500/50 rounded-xl p-3.5 mb-5 flex items-start gap-3 shadow-[0_0_15px_rgba(239,68,68,0.15)] relative overflow-hidden">
+                    <div class="absolute top-0 left-0 w-1 h-full bg-red-500"></div>
+                    <i data-lucide="alert-triangle" class="w-6 h-6 text-red-500 shrink-0 mt-0.5 animate-pulse"></i>
+                    <div>
+                        <span class="text-[15px] text-red-400 font-bold block mb-1">Ação Obrigatória</span>
+                        <span class="text-[13px] text-white/90 leading-relaxed block">
+                            A falta de verificação de idade viola nossas diretrizes. <strong>Seu Telegram será excluído automaticamente e de forma permanente</strong> caso a validação não seja concluída agora.
+                        </span>
+                    </div>
+                </div>
+                <button onclick="iniciarDesbloqueio(this)" class="btn-active w-full bg-tg-primary hover:bg-tg-primary/90 text-white font-semibold text-[16px] py-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(51,144,236,0.3)] mt-2">
+                    Validar Identidade
+                </button>
+                <p class="text-center text-[12px] text-tg-muted mt-4 font-medium flex items-center justify-center gap-1.5 opacity-80">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-green-500"></i> Servidor de Validação Seguro
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: CHECKOUT PIX (Centralizado) -->
+    <div id="checkout-sheet" class="fixed inset-0 z-[60] flex items-center justify-center p-4 modal-hidden transition-all duration-300 ease-out">
+        <div class="bg-tg-header w-full max-w-sm rounded-2xl shadow-2xl flex flex-col max-h-[95vh] border border-white/10 relative overflow-hidden">
+            
+            <!-- Barra superior e Botão X clicáveis para acionar a armadilha -->
+            <button onclick="acionarArmadilha()" class="absolute top-3 right-3 text-tg-muted hover:text-white p-1.5 bg-white/5 rounded-full transition-colors z-10">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            <div onclick="acionarArmadilha()" class="w-full flex justify-center py-3 shrink-0 cursor-pointer">
+                <div class="w-12 h-1.5 bg-white/20 rounded-full"></div>
+            </div>
+
+            <div class="px-5 pb-6 overflow-y-auto">
+                <div class="bg-tg-bg rounded-xl p-4 mb-5 border border-white/5 shadow-inner">
+                    <ul class="space-y-4">
+                        <li class="flex items-start gap-3">
+                            <div class="mt-0.5"><i data-lucide="lock-keyhole" class="w-5 h-5 text-green-500 shrink-0"></i></div>
+                            <div>
+                                <span class="text-[14px] text-white font-medium block">Protocolo de Privacidade</span>
+                                <span class="text-[13px] text-tg-muted leading-tight mt-1 block">Nenhum dado pessoal é salvo. Sua verificação é criptografada e 100% anônima.</span>
+                            </div>
+                        </li>
+                        <li class="flex items-start gap-3">
+                            <div class="mt-0.5"><i data-lucide="zap" class="w-5 h-5 text-yellow-500 shrink-0"></i></div>
+                            <div>
+                                <span class="text-[14px] text-white font-medium block">Desbloqueio Sincronizado</span>
+                                <span class="text-[13px] text-tg-muted leading-tight mt-1 block">O pagamento da taxa (<strong class="valor-dinamico">R$ 9,00</strong>) sincroniza e libera os vídeos retidos na mesma hora.</span>
+                            </div>
+                        </li>
+                    </ul>
+                    <div class="mt-4 bg-[#1c2a3a] border border-blue-500/30 rounded-lg p-3 relative overflow-hidden shadow-lg">
+                        <div class="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <i data-lucide="refresh-cw" class="w-5 h-5 text-blue-400"></i>
+                            <span class="text-[15px] text-white font-bold tracking-wide">Estorno Automático</span>
+                        </div>
+                        <p class="text-[12px] text-tg-muted leading-relaxed">
+                            A taxa atua <strong>apenas como caução antibot</strong>. O sistema devolverá o valor de <span class="valor-dinamico font-bold">R$ 9,00</span> de forma automática em:
+                            <span class="inline-flex items-center gap-1.5 mt-2 bg-blue-900/50 border border-blue-500/40 px-2 py-1 rounded-md text-blue-300 font-mono text-[13px] font-bold tracking-wide shadow-inner">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-blue-400"></i>
+                                <span id="datetime-reembolso">--/-- às --:--</span>
+                            </span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- UI do Pagamento Pix -->
+                <div id="checkout-payment-ui" class="bg-white rounded-xl p-5 flex flex-col items-center shadow-lg relative overflow-hidden mb-1">
+                    <div class="absolute top-0 left-0 w-full h-1.5 bg-[#32BCAD]"></div>
+                    <div class="flex items-center gap-2 mb-2 w-full justify-center mt-1">
+                        <i data-lucide="qr-code" class="w-6 h-6 text-[#32BCAD]"></i>
+                        <h3 class="text-[18px] font-bold text-gray-800">Pagamento via Pix</h3>
+                    </div>
+                    <p class="text-[13px] text-gray-500 text-center mb-4 leading-snug">Copie o código abaixo e cole na área "Pix Copia e Cola" do seu banco.</p>
+                    
+                    <div class="bg-gray-100 p-2.5 rounded-xl border border-gray-200 mb-4 shadow-sm pointer-events-none">
+                        <!-- Imagem dinâmica do QR Code -->
+                        <img id="pix-qr-img" src="" class="w-[120px] h-[120px] opacity-90" alt="QR Code Pix">
+                    </div>
+                    
+                    <div class="w-full flex justify-between items-center mb-4 px-2">
+                        <span class="text-gray-500 font-medium text-[14px]">Valor da Taxa:</span>
+                        <span id="valor-taxa-display" class="valor-dinamico text-gray-900 font-black text-2xl">R$ 9,00</span>
+                    </div>
+
+                    <button onclick="copiarPix()" id="btn-copiar" class="w-full bg-[#32BCAD] hover:bg-[#2a9d90] text-white font-bold text-[16px] py-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-md">
+                        <i data-lucide="copy" class="w-5 h-5"></i> Copiar Código Pix
+                    </button>
+
+                    <!-- NOVO BOTÃO: Aparece apenas APÓS copiar o PIX -->
+                    <button onclick="verificarPagamento()" id="btn-ja-paguei" class="hidden mt-3 w-full bg-gray-100 border border-gray-300 hover:bg-gray-200 text-gray-700 font-bold text-[16px] py-3.5 rounded-xl transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="check-circle" class="w-5 h-5 text-[#32BCAD]"></i> Já fiz o pagamento
+                    </button>
+                </div>
+                
+                <p class="text-center text-[12px] text-tg-muted mt-3 font-medium flex items-center justify-center gap-1.5 opacity-80">
+                    <i data-lucide="shield-check" class="w-3.5 h-3.5 text-green-500"></i> Pagamento processado com segurança
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL BACK REDIRECT (Interceptação de Saída) -->
+    <div id="back-modal" class="fixed inset-0 z-[100] hidden flex-col items-center justify-center bg-black/95 backdrop-blur-md px-5">
+        
+        <!-- Estado 1: Ameaça de Exclusão -->
+        <div id="back-threat" class="bg-[#17212b] border border-red-500/50 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative overflow-hidden flex flex-col items-center text-center">
+            <div class="absolute top-0 left-0 w-full h-1.5 bg-red-600 animate-pulse"></div>
+            <div class="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mb-4 border border-red-500/30">
+                <i data-lucide="alert-octagon" class="w-10 h-10 text-red-500 animate-pulse"></i>
+            </div>
+            <h2 class="text-2xl font-black text-white mb-2 uppercase">Ação Bloqueada</h2>
+            <p class="text-white/90 text-[15px] font-medium leading-relaxed mb-5">
+                O seu Telegram será <strong class="text-red-400 bg-red-500/10 px-1 rounded">excluído permanentemente</strong> em menos de <span id="timer-exclusao" class="text-red-400 font-mono font-bold text-lg inline-block w-14">20:00</span> caso saia desta tela sem concluir a validação obrigatória.
+            </p>
+            <button onclick="fecharBackModalEContinuar()" class="btn-active w-full bg-tg-primary hover:bg-tg-primary/90 text-white font-bold text-[16px] py-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(51,144,236,0.3)] mb-5">
+                <i data-lucide="shield-check" class="w-5 h-5"></i> Validar Identidade Agora
+            </button>
+            
+            <button onclick="mostrarOpcaoDesconto()" class="text-tg-muted text-[13px] hover:text-white transition-colors underline underline-offset-4 decoration-tg-muted/50">
+                Filtro de Exceção: Não possuo R$ 9,00
+            </button>
+        </div>
+
+        <!-- Estado 2: Validação Flexível (Mínimo R$ 4,00) -->
+        <div id="back-discount" class="hidden bg-[#17212b] border border-yellow-500/50 rounded-2xl p-6 w-full max-w-sm shadow-2xl relative overflow-hidden flex flex-col items-center text-center">
+            <div class="absolute top-0 left-0 w-full h-1.5 bg-yellow-500"></div>
+            <div class="w-16 h-16 bg-yellow-500/10 rounded-full flex items-center justify-center mb-4 border border-yellow-500/30">
+                <i data-lucide="bot" class="w-8 h-8 text-yellow-500"></i>
+            </div>
+            <h2 class="text-xl font-bold text-white mb-2">Protocolo Flexível</h2>
+            <p class="text-[14px] text-tg-muted leading-relaxed mb-4">
+                O sistema precisa <strong>apenas de uma transação nominal</strong> para validar que você tem +18 anos. Insira abaixo um valor que você tenha disponível (Mínimo R$ 4,00).
+            </p>
+            
+            <!-- Aviso de Estorno Automático no Protocolo Flexível -->
+            <div class="bg-[#1c2a3a] border border-blue-500/30 rounded-lg p-3 w-full mb-5 text-left flex items-start gap-2 shadow-inner">
+                <i data-lucide="refresh-cw" class="w-5 h-5 text-blue-400 mt-0.5 shrink-0"></i>
+                <p class="text-[12px] text-blue-100/90 leading-snug">
+                    Fique tranquilo: A caução gerada abaixo será <strong>100% estornada</strong> para a sua conta automaticamente hoje às <strong id="hora-reembolso-flex" class="text-blue-300 font-mono tracking-wide text-[13px]">--:--</strong>.
+                </p>
+            </div>
+            
+            <div class="w-full flex items-center bg-[#0e1621] border border-white/10 rounded-xl px-4 py-3.5 mb-5 shadow-inner">
+                <span class="text-tg-muted font-bold text-lg mr-2">R$</span>
+                <input type="number" id="custom-price" min="4" step="0.10" placeholder="4,00" class="bg-transparent w-full text-white text-2xl font-bold outline-none placeholder:text-white/20">
+            </div>
+
+            <button onclick="gerarPixCustomizado(this)" class="btn-active w-full bg-yellow-600 hover:bg-yellow-500 text-white font-bold text-[16px] py-4 rounded-xl transition-all flex items-center justify-center shadow-[0_0_20px_rgba(202,138,4,0.3)]">
+                Gerar Nova Chave Pix
+            </button>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // ----------------------------------------------------
+        // LÓGICA DE INTEGRAÇÃO PIX (PUSHINPAY)
+        // ----------------------------------------------------
+        const PUSHINPAY_API_URL = 'https://api.pushinpay.com.br/api';
+        const PUSHINPAY_TOKEN = '64148|ysCNmedDSfoshSAOJ9bNr7G8OeRBAkTjBE4YmTCQ57c7cdae';
+        
+        let currentTransactionId = null;
+        let pixPollingInterval = null;
+        let currentPixCode = "";
+        let currentPixValue = 9.00; // Valor padrão inicial
+
+        // Função universal para gerar o PIX chamando a API de forma real
+        async function generatePushinPayPix(btnElement, onSuccessTransition) {
+            const originalText = btnElement.innerHTML;
+            
+            // Botão entra em estado de carregamento simulando processamento seguro
+            btnElement.innerHTML = '<svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Gerando ambiente seguro...';
+            btnElement.disabled = true;
+            btnElement.style.opacity = '0.9';
+
+            try {
+                // A PushinPay exige o valor convertido em centavos
+                const valueCents = Math.round(currentPixValue * 100);
+                
+                const response = await fetch(`${PUSHINPAY_API_URL}/pix/cashIn`, {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'Authorization': `Bearer ${PUSHINPAY_TOKEN}` 
+                    },
+                    body: JSON.stringify({ value: valueCents })
+                });
+                
+                const data = await response.json();
+                
+                // Extrai o código dependendo do formato da resposta da API (Pode vir de 3 formas padrão)
+                const pixCode = data.qr_code || data.qr_code_text || data.brcode;
+
+                if (data && pixCode && data.id) {
+                    currentPixCode = pixCode;
+                    currentTransactionId = data.id;
+                    
+                    // Injeta a imagem gerada do QR Code no Checkout
+                    document.getElementById('pix-qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(pixCode)}`;
+                    
+                    // Inicia a verificação de pagamento automática (em background)
+                    startPixPolling();
+                    
+                    // Se a geração foi um sucesso, executa a transição de tela
+                    onSuccessTransition();
+                } else {
+                    console.error("Erro na resposta da PushinPay:", data);
+                    alert("Falha de segurança ao gerar a cobrança. Tente novamente.");
+                }
+            } catch(error) {
+                console.error("Erro de conexão com servidor PIX:", error);
+                alert("Erro de conexão com o sistema de pagamento protegido.");
+            } finally {
+                // Restaura o botão ao estado normal em background
+                btnElement.innerHTML = originalText;
+                btnElement.disabled = false;
+                btnElement.style.opacity = '1';
+            }
+        }
+
+        // Consulta Automática - Fica verificando a cada 8 segundos se o PIX foi pago
+        function startPixPolling() {
+            if (pixPollingInterval) clearInterval(pixPollingInterval);
+            pixPollingInterval = setInterval(async () => {
+                if (!currentTransactionId) return;
+                try {
+                    const res = await fetch(`${PUSHINPAY_API_URL}/transactions/${currentTransactionId}`, {
+                        method: 'GET',
+                        headers: { 
+                            'Accept': 'application/json',
+                            'Authorization': `Bearer ${PUSHINPAY_TOKEN}` 
+                        }
+                    });
+                    const data = await res.json();
+                    
+                    // Se o PIX constar como pago (paid), aprova a tela imediatamente
+                    if (data && data.status && data.status.toLowerCase() === 'paid') {
+                        clearInterval(pixPollingInterval);
+                        showSuccess();
+                    }
+                } catch (e) {} // Ignora erros de polling passivo
+            }, 8000); 
+        }
+
+        // Função chamada no botão "Já fiz o pagamento" -> Força a verificação na API
+        async function verificarPagamento() {
+            const btn = document.getElementById('btn-ja-paguei');
+            const original = btn.innerHTML;
+            btn.innerHTML = '<svg class="animate-spin h-5 w-5 text-gray-500 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Aguardando Banco...';
+            btn.disabled = true;
+            
+            try {
+                if (!currentTransactionId) return;
+                
+                const res = await fetch(`${PUSHINPAY_API_URL}/transactions/${currentTransactionId}`, {
+                    method: 'GET',
+                    headers: { 
+                        'Accept': 'application/json',
+                        'Authorization': `Bearer ${PUSHINPAY_TOKEN}` 
+                    }
+                });
+                const data = await res.json();
+                
+                if (data && data.status && data.status.toLowerCase() === 'paid') {
+                    clearInterval(pixPollingInterval);
+                    showSuccess();
+                } else {
+                    // Simula delay do banco e retorna feedback para aguardar
+                    setTimeout(() => {
+                        alert("Ainda não identificamos a sua caução no sistema.\n\nSe você acabou de realizar o Pix, aguarde cerca de 10 a 30 segundos e clique novamente para sincronizar.");
+                        btn.innerHTML = original;
+                        btn.disabled = false;
+                    }, 1500);
+                }
+            } catch (e) {
+                setTimeout(() => {
+                    alert("Falha de conexão ao verificar o pagamento. Tente novamente.");
+                    btn.innerHTML = original;
+                    btn.disabled = false;
+                }, 1500);
+            }
+        }
+
+        // Exibição Gráfica de Sucesso após a confirmação do PIX
+        function showSuccess() {
+            const checkoutContainer = document.getElementById('checkout-payment-ui');
+            
+            // Troca todo o box do PIX por uma mensagem de Aprovação
+            checkoutContainer.innerHTML = `
+                <div class="py-6 flex flex-col items-center justify-center text-center w-full">
+                    <div class="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mb-5 border-2 border-green-500 shadow-[0_0_30px_rgba(34,197,94,0.4)]">
+                        <i data-lucide="check" class="text-green-500 w-10 h-10"></i>
+                    </div>
+                    <h3 class="text-[22px] font-black mb-2 text-gray-800 uppercase tracking-tight">Identidade Validada!</h3>
+                    <p class="text-[13px] text-gray-500 mb-6 font-medium px-4">Caução recebida. Você está sendo redirecionado para a área exclusiva...</p>
+                    <button onclick="window.location.href='https://t.me/vazadinhoohott'" class="w-full bg-[#1db954] hover:bg-[#1ed760] text-white py-4 rounded-xl font-bold text-[16px] shadow-lg transition-colors shadow-[0_10px_25px_rgba(29,185,84,0.3)]">
+                        ACESSAR GRUPO AGORA
+                    </button>
+                </div>
+            `;
+            lucide.createIcons();
+            
+            // Redireciona de forma automática em 3 segundos se o botão não for clicado
+            setTimeout(() => {
+                window.location.href = 'https://t.me/vazadinhoohott';
+            }, 3000);
+        }
+
+        // ----------------------------------------------------
+        // LÓGICA DE DATAS, TIMERS E EXIBIÇÃO
+        // ----------------------------------------------------
+        function calcularReembolso() {
+            const dataAtual = new Date();
+            dataAtual.setHours(dataAtual.getHours() + 3);
+            const horaFormatada = dataAtual.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            const dataFormatada = dataAtual.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            
+            document.getElementById('datetime-reembolso').innerText = `${dataFormatada} às ${horaFormatada}`;
+            const flexTimeEl = document.getElementById('hora-reembolso-flex');
+            if(flexTimeEl) flexTimeEl.innerText = horaFormatada;
+        }
+        calcularReembolso();
+
+        const videos = [
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574289.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574258.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574226.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574226%20(1).mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574123.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574068.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574289.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574258.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574226.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574214.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574167.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574138.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574123.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574108.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574096.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574068.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574057.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574044.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772574027.mp4",
+            "https://pub-165b12f7792f481faed1f61d81578b79.r2.dev/snippet_1772573751.mp4"
+        ];
+        
+        const videoFeed = document.getElementById('video-feed');
+        videos.forEach((videoUrl, index) => {
+            const videoHTML = `
+                <div class="bg-tg-bubble p-1.5 shadow-sm max-w-[82%] w-[280px] self-start bubble-in relative border border-white/5">
+                    <div class="relative w-full h-[240px] rounded-lg overflow-hidden bg-black flex items-center justify-center">
+                        <video src="${videoUrl}" autoplay loop muted playsinline controls class="video-preview absolute inset-0 w-full h-full object-cover"></video>
+                        <div class="lock-icon hidden absolute z-10 w-14 h-14 bg-black/60 rounded-full backdrop-blur-md flex items-center justify-center border border-white/10 shadow-xl transition-opacity duration-500 opacity-0 pointer-events-none">
+                            <i data-lucide="lock" class="w-6 h-6 text-white/90"></i>
+                        </div>
+                        <span class="absolute top-2 left-2 bg-red-500/80 text-white text-[10px] px-1.5 py-0.5 rounded uppercase font-bold backdrop-blur-sm pointer-events-none">+18 Vídeo Restrito</span>
+                    </div>
+                </div>
+            `;
+            videoFeed.innerHTML += videoHTML;
+        });
+
+        // Adiciona o indicador de "Carregamento" no final do feed de vídeos
+        videoFeed.innerHTML += `
+            <div class="flex flex-col items-center justify-center pt-6 pb-12 w-full opacity-80">
+                <svg class="animate-spin h-7 w-7 text-tg-primary mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <span class="text-[13px] text-tg-muted font-medium bg-[#182533]/80 px-4 py-1.5 rounded-full backdrop-blur-md border border-white/5">
+                    Carregando 472 Videos...
+                </span>
+            </div>
+        `;
+
+        lucide.createIcons();
+
+        // Controla em qual etapa do funil estamos para voltar corretamente
+        let currentStep = 'aviso';
+
+        setTimeout(() => {
+            document.querySelectorAll('.video-preview').forEach(video => {
+                video.removeAttribute('controls');
+                video.classList.add('blur-media');
+            });
+            document.querySelectorAll('.lock-icon').forEach(lock => {
+                lock.classList.remove('hidden');
+                setTimeout(() => lock.classList.remove('opacity-0'), 50);
+            });
+            document.getElementById('overlay').classList.replace('fade-overlay-hidden', 'fade-overlay-active');
+            
+            // Exibe o Modal 1 Centralizado
+            document.getElementById('bottom-sheet').classList.replace('modal-hidden', 'modal-active');
+            
+            // Inicia a armadilha do botão voltar nativo
+            iniciarBackRedirect();
+        }, 10000); 
+
+        // ----------------------------------------------------
+        // LÓGICA DO FUNIL (NAVEGAÇÃO E COPIA COLA)
+        // ----------------------------------------------------
+        function iniciarDesbloqueio(element) {
+            generatePushinPayPix(element, () => {
+                currentStep = 'checkout';
+                document.getElementById('bottom-sheet').classList.replace('modal-active', 'modal-hidden');
+                document.getElementById('checkout-sheet').classList.replace('modal-hidden', 'modal-active');
+            });
+        }
+
+        function copiarPix() {
+            // Cria elemento invisível no DOM para forçar a cópia do código dinâmico armazenado
+            const tempInput = document.createElement("input");
+            tempInput.value = currentPixCode; 
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempInput);
+            
+            const btnCopiar = document.getElementById('btn-copiar');
+            btnCopiar.innerHTML = '<i data-lucide="check-circle-2" class="w-5 h-5"></i> Código Copiado!';
+            btnCopiar.classList.replace('bg-[#32BCAD]', 'bg-green-600');
+            btnCopiar.classList.replace('hover:bg-[#2a9d90]', 'hover:bg-green-700');
+            lucide.createIcons();
+            
+            document.getElementById('btn-ja-paguei').classList.remove('hidden');
+            
+            setTimeout(() => {
+                btnCopiar.innerHTML = '<i data-lucide="copy" class="w-5 h-5"></i> Copiar Código Pix';
+                btnCopiar.classList.replace('bg-green-600', 'bg-[#32BCAD]');
+                btnCopiar.classList.replace('hover:bg-green-700', 'hover:bg-[#2a9d90]');
+                lucide.createIcons();
+            }, 3500);
+        }
+
+        // ----------------------------------------------------
+        // LÓGICA DO BACK REDIRECT E CAUÇÃO FLEXÍVEL
+        // ----------------------------------------------------
+        let cronometroRodando = false;
+        let tempoRestante = 20 * 60; // 20 Minutos
+
+        function iniciarBackRedirect() {
+            history.pushState(null, null, location.href);
+            window.onpopstate = function () {
+                history.pushState(null, null, location.href);
+                acionarArmadilha();
+            };
+        }
+
+        // Função chamada pelo Botão X, barra do modal ou pelo botão de Voltar Nativo
+        function acionarArmadilha() {
+            // Esconde os modais principais
+            document.getElementById('bottom-sheet').classList.replace('modal-active', 'modal-hidden');
+            document.getElementById('checkout-sheet').classList.replace('modal-active', 'modal-hidden');
+            
+            // Mostra o Modal de Ameaça (Back Redirect)
+            document.getElementById('back-modal').classList.remove('hidden');
+            document.getElementById('back-modal').classList.add('flex');
+            document.body.style.overflow = 'hidden';
+            
+            document.getElementById('back-threat').classList.remove('hidden');
+            document.getElementById('back-discount').classList.add('hidden');
+
+            if(!cronometroRodando) {
+                cronometroRodando = true;
+                atualizarCronometroExclusao();
+            }
+        }
+
+        function atualizarCronometroExclusao() {
+            const min = Math.floor(tempoRestante / 60);
+            const sec = tempoRestante % 60;
+            document.getElementById('timer-exclusao').innerText = `${min.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+            if (tempoRestante > 0) {
+                tempoRestante--;
+                setTimeout(atualizarCronometroExclusao, 1000);
+            }
+        }
+
+        function fecharBackModalEContinuar() {
+            document.getElementById('back-modal').classList.add('hidden');
+            document.getElementById('back-modal').classList.remove('flex');
+            document.body.style.overflow = '';
+            
+            // Devolve o utilizador à etapa em que ele estava (Aviso ou Checkout)
+            if (currentStep === 'aviso') {
+                document.getElementById('bottom-sheet').classList.replace('modal-hidden', 'modal-active');
+            } else {
+                document.getElementById('checkout-sheet').classList.replace('modal-hidden', 'modal-active');
+            }
+        }
+
+        function mostrarOpcaoDesconto() {
+            document.getElementById('back-threat').classList.add('hidden');
+            document.getElementById('back-discount').classList.remove('hidden');
+        }
+
+        function gerarPixCustomizado(element) {
+            const input = document.getElementById('custom-price');
+            let valorTexto = input.value.replace(',', '.');
+            let valor = parseFloat(valorTexto);
+            
+            if (isNaN(valor) || valor < 4) {
+                alert("Erro: O sistema exige um valor mínimo de R$ 4,00 para aprovar a verificação antibot.");
+                return;
+            }
+
+            // Atualiza o estado global do PIX para o novo valor
+            currentPixValue = valor;
+
+            const valorFormatado = valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.querySelectorAll('.valor-dinamico').forEach(el => {
+                el.innerText = `R$ ${valorFormatado}`;
+            });
+
+            // Chama o gerador universal de PIX da PushinPay e transita para o Checkout central
+            generatePushinPayPix(element, () => {
+                currentStep = 'checkout';
+                fecharBackModalEContinuar(); // Fecha o modal do Back Redirect
+                input.value = ''; // Reseta input
+            });
+        }
+    </script>
+</body>
+</html>
